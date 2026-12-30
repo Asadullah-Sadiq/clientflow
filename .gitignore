@@ -11,6 +11,11 @@ coverage/
 .env.*
 !.env.example
 .npmrc
+credentials/
+secrets/
+*service_account*.json
+*serviceaccount*.json
+*admin-sdk*.json
 *service-account*.json
 *serviceAccount*.json
 *ServiceAccount*.json
