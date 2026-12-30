@@ -4,15 +4,18 @@ This design implements the [approved requirements](requirements.md) through loca
 
 ## Request flow
 
-```text
-Browser (React, Vite, React Router, Tailwind CSS)
-  -> same-origin /api request with session cookie
-  -> Node.js 24 LTS / Express 5 (validation, session and ownership checks)
-  -> Firebase Admin SDK -> Cloud Firestore
-  <- JSON response or empty status -> React updates the screen
+```mermaid
+flowchart LR
+User["User"] --> UI["React UI (Vite and React Router)"]
+UI -->|"API requests and session cookie"| API["Express API (Node.js)"]
+API -->|"JSON response"| UI
+API -->|"Firebase Admin SDK"| DB[("Cloud Firestore")]
+DB -->|"Data"| API
+UI -.->|"Scan setup QR"| Auth["Authenticator app"]
+Auth -.->|"User enters TOTP code"| UI
 ```
 
-Both app layers use JavaScript. During development, Vite proxies /api to Express, and Express connects to the Firestore emulator. Firestore is the only database. The Admin SDK runs exclusively on the server. Firestore rules deny direct access, so every protected API operation relies on Express for authorization. Google Authenticator generates codes locally. ClientFlow handles authentication without Firebase Authentication.
+The Express API validates requests, manages password and TOTP authentication and sessions, and checks client-record ownership. It accesses Firestore through the server-side Admin SDK; the browser does not access Firestore directly. In local development, Vite proxies /api to Express. The backend can connect to Cloud Firestore or an emulator when configured. Firebase Authentication is not used.
 
 ## Planned folder structure
 
