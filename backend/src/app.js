@@ -9,13 +9,14 @@ import { handleError } from './middleware/errors.js'
 const app = express()
 
 app.use(helmet())
-app.use('/api', checkOrigin)
-app.use(express.json({ limit: '32kb' }))
-app.use(cookieParser())
 app.use('/api/auth', (request, response, next) => {
   response.set('Cache-Control', 'no-store')
   next()
-}, authRouter)
+})
+app.use('/api', checkOrigin)
+app.use(express.json({ limit: '32kb' }))
+app.use(cookieParser())
+app.use('/api/auth', authRouter)
 app.use('/api/clients', loadSession, requireFullSession)
 
 app.get('/api/health', async (request, response) => {

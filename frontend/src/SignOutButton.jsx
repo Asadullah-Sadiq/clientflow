@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { authRequest } from '../api.js'
+import { authRequest } from './api.js'
 
-export default function MfaRequired({ onLogout }) {
+export default function SignOutButton({ onSession, disabled }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -11,7 +11,7 @@ export default function MfaRequired({ onLogout }) {
     setError('')
     try {
       await authRequest('logout', {})
-      onLogout()
+      onSession({ stage: 'anonymous' })
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -20,13 +20,9 @@ export default function MfaRequired({ onLogout }) {
 
   return (
     <>
-      <h1>MFA required</h1>
-      <p className="mt-3 leading-relaxed text-slate-600">
-        Your password was accepted. Sign-in requires a code from Google Authenticator.
-        Verification is currently unavailable.
-      </p>
       {error && <p role="alert" className="mt-4">{error}</p>}
-      <button className="primary mt-6" disabled={busy} onClick={handleLogout}>
+      <button className="mt-5 w-full cursor-pointer text-sm font-semibold text-indigo-700 hover:underline disabled:opacity-50"
+        disabled={busy || disabled} onClick={handleLogout}>
         {busy ? 'Signing out…' : 'Sign out'}
       </button>
     </>

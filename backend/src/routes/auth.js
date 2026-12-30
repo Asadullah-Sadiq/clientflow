@@ -5,7 +5,8 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { getDb } from '../db.js'
 import { loadSession } from '../middleware/auth.js'
-import { issuePendingSession, revokeSession } from '../utils/session.js'
+import { issuePendingSession, maxMfaAttempts, revokeSession } from '../utils/session.js'
+import mfaRouter from './mfa.js'
 
 const router = Router()
 const email = z.string().trim().toLowerCase().max(254).email()
@@ -75,8 +76,21 @@ router.post('/login', limitAttempts(10), async (request, response) => {
   response.json({ stage })
 })
 
-router.get('/session', loadSession, (request, response) => {
-  response.json({ stage: request.session?.stage ?? 'anonymous' })
+router.use('/mfa', loadSession, mfaRouter)
+
+router.get('/session', loadSession, async (request, response) => {
+  const session = request.session
+  if (!session || session.attempts >= maxMfaAttempts) {
+    return response.json({ stage: 'anonymous' })
+  }
+  response.set('X-Session-TTL-Ms', String(Math.max(0, session.expiresAtMs - Date.now())))
+  if (session.stage !== 'full') return response.json({ stage: session.stage })
+
+  const db = await getDb()
+  const snapshot = await db.doc(`users/${session.userId}`).get()
+  const user = snapshot.data()
+  if (!user) return response.json({ stage: 'anonymous' })
+  response.json({ stage: 'full', user: { name: user.name, email: user.email } })
 })
 
 router.post('/logout', loadSession, async (request, response) => {
