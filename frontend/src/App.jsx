@@ -49,7 +49,7 @@ function AuthPages() {
       </Routes>
     )
   } else if (stage === 'full') {
-    content = (
+    return (
       <Routes>
         <Route path="/dashboard" element={<Dashboard onSession={setSession} />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
