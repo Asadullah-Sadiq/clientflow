@@ -1,3 +1,25 @@
+export async function authRequest(action, body) {
+  let response
+  try {
+    response = await fetch(`/api/auth/${action}`, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    })
+  } catch {
+    throw new Error('Unable to reach ClientFlow. Please try again.')
+  }
+
+  if (response.status === 204) return
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data) {
+    throw new Error(data?.message || 'Unable to complete the request. Please try again.')
+  }
+  return data
+}
+
 export async function checkHealth() {
   const response = await fetch('/api/health', {
     signal: AbortSignal.timeout(12000),

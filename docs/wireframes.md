@@ -16,7 +16,7 @@ The four screens below use text boxes to show the main controls. Loading, valida
 +----------------------------------------+
 ```
 
-- **Validation** — Show field messages for missing or invalid values. Show the password length requirement.
+- **Validation** — Show field messages for missing or invalid values. Require at least 8 characters and at most 72 UTF-8 bytes for the password.
 - **Loading** — Show “Creating account…” and disable the submit button.
 - **Error** — If the email is already registered, direct the user to sign in. For a network or server error, keep the form visible and allow a retry.
 - **Success** — Open Login and tell the user the account was created.
@@ -34,7 +34,7 @@ The four screens below use text boxes to show the main controls. Loading, valida
 +----------------------------------------+
 ```
 
-- **Validation** — Show a field message for a missing password or missing or invalid email.
+- **Validation** — Show a message for a missing or invalid email, a missing password, or a password exceeding 72 UTF-8 bytes.
 - **Loading** — Show “Signing in…” and disable submit.
 - **Error** — Show “Email or password is incorrect” for either kind of credential failure. If rate limited, ask the user to try again later.
 - **Success** — Open the MFA screen in setup mode for a first-time user or verification mode for an enrolled user.
