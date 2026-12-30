@@ -3,6 +3,7 @@ import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
 import { checkFirestore } from './db.js'
 import authRouter from './routes/auth.js'
+import clientsRouter from './routes/clients.js'
 import { checkOrigin, loadSession, requireFullSession } from './middleware/auth.js'
 import { handleError } from './middleware/errors.js'
 
@@ -17,7 +18,7 @@ app.use('/api', checkOrigin)
 app.use(express.json({ limit: '32kb' }))
 app.use(cookieParser())
 app.use('/api/auth', authRouter)
-app.use('/api/clients', loadSession, requireFullSession)
+app.use('/api/clients', (request, response, next) => { response.set('Cache-Control', 'no-store'); next() }, loadSession, requireFullSession, clientsRouter)
 
 app.get('/api/health', async (request, response) => {
   const firestore = await checkFirestore()

@@ -1,12 +1,13 @@
-export async function authRequest(action, body) {
+export async function authRequest(action, body) { return apiRequest('/api/auth/' + action, body ? 'POST' : 'GET', body) }
+export async function apiRequest(path, method = 'GET', body, signal) {
   let response
   try {
-    response = await fetch(`/api/auth/${action}`, {
-      method: body ? 'POST' : 'GET',
+    response = await fetch(path, {
+      method,
       credentials: 'same-origin',
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     })
   } catch {
     throw new Error('Unable to reach ClientFlow. Please try again.')
