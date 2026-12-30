@@ -29,3 +29,6 @@ credentials.json
 firebase-export-*/
 *.log
 *.log.*
+# Playwright output
+frontend/test-results/
+frontend/playwright-report/
