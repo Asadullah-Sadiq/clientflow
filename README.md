@@ -26,6 +26,14 @@ From the repository root, run backend tests with `npm test --prefix backend`, fr
 
 For browser checks, change to `frontend` and run `npx playwright test --workers=1`. The Playwright configuration starts Vite and requires Microsoft Edge. These checks mock API responses; they do not test a live backend. Backend authentication tests use an in-memory Firestore mock.
 
+## Continuous integration
+
+[ClientFlow CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. GitHub Actions uses Node.js 24 on Ubuntu and installs the backend and frontend separately with `npm ci` using their lockfiles.
+
+The workflow runs the backend tests, frontend lint, and production build in order. A failed step fails the job. Open the **Checks** tab on a pull request or **Actions** in the repository to see the failing step and its logs.
+
+Backend tests run with `NODE_ENV=test`, in-memory Firestore mocks, and disposable keys. CI requires no Firebase credentials or production secrets. The workflow ends after the build.
+
 ## Documentation
 
 [Architecture](docs/architecture.md) | [Requirements](docs/requirements.md) | [Wireframes](docs/wireframes.md)
