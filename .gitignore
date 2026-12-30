@@ -1,0 +1,26 @@
+# Dependency and build output
+node_modules/
+dist/
+backend/public/
+coverage/
+.vite/
+.eslintcache
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+*service-account*.json
+*serviceAccount*.json
+*ServiceAccount*.json
+*firebase-adminsdk*.json
+credentials.json
+*.pem
+*.key
+
+# Emulator data and logs
+.firebase/
+firebase-export-*/
+*.log
+*.log.*
