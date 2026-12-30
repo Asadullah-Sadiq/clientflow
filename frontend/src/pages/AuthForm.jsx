@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authRequest } from '../api.js'
 
-export default function AuthForm({ registering = false, onLogin }) {
+export default function AuthForm({ registering = false, onLogin, notice }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -38,7 +38,7 @@ export default function AuthForm({ registering = false, onLogin }) {
         navigate('/login', { replace: true, state: { registered: true } })
       } else {
         const session = await authRequest('login', { email: form.email, password: form.password })
-        onLogin(session.stage)
+        onLogin(session)
       }
     } catch (err) {
       setError(err.message)
@@ -53,6 +53,7 @@ export default function AuthForm({ registering = false, onLogin }) {
   return (
     <>
       <h1>{title}</h1>
+      {notice && <p role="status" className="mt-3 text-sm text-slate-600">{notice}</p>}
       {!registering && location.state?.registered && (
         <p role="status" className="mt-3 text-sm text-emerald-700">Account created. Sign in to continue.</p>
       )}

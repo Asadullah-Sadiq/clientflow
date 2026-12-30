@@ -32,7 +32,7 @@ Registration requires at least 8 characters. Both registration and login reject 
 
 The local [Firestore rules](firestore.rules) deny direct client reads and writes across all collections. Express uses the Admin SDK and checks access on the server. The local file alone does not change the rules in Cloud Firestore.
 
-Phase 4 supports registration and password login. Successful login opens a five-minute MFA challenge. The temporary MFA screen allows sign-out while verification is pending. Use Node.js 24 LTS and npm. From the repository root, install the dependencies once per checkout.
+Phase 5 supports registration, password login, Google Authenticator enrollment and verification, and a temporary protected dashboard. Use Node.js 24 LTS and npm. From the repository root, install the dependencies once per checkout.
 
 ```powershell
 npm ci --prefix backend
@@ -59,6 +59,8 @@ npm ci --prefix frontend
 4. Keep the emulator host blank for a cloud check. Ensure the terminal has no conflicting environment overrides. The backend uses Application Default Credentials to load the key from the path. Registration creates user documents, login creates session documents, and logout deletes sessions. The backend needs permission for those operations.
 5. Set `APP_ORIGIN=http://localhost:5173` and supply independent values for `JWT_SECRET` and `MFA_ENC_KEY` in `backend/.env`. Each must be 32 random bytes encoded as Base64. Generate each value separately in a private terminal using `node -p "require('node:crypto').randomBytes(32).toString('base64')"`. Store each value only in the backend environment. Both are validated at startup. Restart Express after changing them.
 
+Keep the existing `MFA_ENC_KEY` stable across restarts. Enrolled users need the same key to verify their codes. The server needs permission to update user documents and to read, create, update, and delete session documents in transactions.
+
 ### Run and verify
 
 Open two terminals at the repository root. Start Express in the first terminal.
@@ -83,6 +85,14 @@ Open [the direct API](http://127.0.0.1:5000/api/health) or [the Vite proxy](http
 | 503, Firestore not configured | Check the project ID and credential path in `backend/.env`, then restart Express. |
 | 503, Firestore disconnected | Check the key path, project ID, default database, read permission, and network. The read may have timed out. |
 | Backend disconnected, Firestore unknown | Verify Express is running on port 5000 and Vite on port 5173. |
+
+### Check Google Authenticator
+
+1. Use a disposable account. Register and sign in within the same browser. Password login starts a five-minute challenge.
+2. In Google Authenticator, tap **+** and scan the QR code. Keep the QR private. Enter the current six digits, including any leading zero.
+3. Confirm the dashboard opens, refresh it, and sign out. Opening `/dashboard` while signed out should lead back to Login.
+4. Sign in again. An enrolled account goes directly to the code form. Wait for a fresh code if the previous one was just used. Only the current 30-second period is accepted. Keep the phone and computer clocks synchronized.
+5. A successful code starts an eight-hour session. Five incorrect codes exhaust a challenge. Five failures across challenges within the same five-minute window also pause verification for the account until the window ends.
 
 ### Local checks
 

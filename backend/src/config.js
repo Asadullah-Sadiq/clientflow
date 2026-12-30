@@ -14,6 +14,7 @@ if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== appOri
 }
 
 export const jwtSecret = readKey('JWT_SECRET')
-if (jwtSecret.equals(readKey('MFA_ENC_KEY'))) {
+export const mfaKey = readKey('MFA_ENC_KEY')
+if (jwtSecret.equals(mfaKey)) {
   throw new Error('Use different keys for JWT_SECRET and MFA_ENC_KEY.')
 }

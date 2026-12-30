@@ -2,25 +2,33 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { authRequest } from './api.js'
 import AuthForm from './pages/AuthForm.jsx'
-import MfaRequired from './pages/MfaRequired.jsx'
+import Mfa from './pages/Mfa.jsx'
+import Dashboard from './pages/Dashboard.jsx'
 import StatusPage from './pages/StatusPage.jsx'
 
 function AuthPages() {
-  const [stage, setStage] = useState('loading')
+  const [session, setSession] = useState({ stage: 'loading' })
+  const { stage, expiresAt } = session
 
   useEffect(() => {
     let active = true
     authRequest('session')
       .then(session => {
-        if (active) setStage(session.stage)
+        if (active) setSession(session)
       })
       .catch(() => {
-        if (active) setStage('error')
+        if (active) setSession({ stage: 'error' })
       })
     return () => { active = false }
   }, [])
 
-  const pending = stage === 'enroll' || stage === 'verify'
+  useEffect(() => {
+    if (!expiresAt) return
+    const timer = setTimeout(() => {
+      setSession({ stage: 'anonymous', notice: 'Your session expired. Please sign in again.' })
+    }, Math.max(0, expiresAt - Date.now()))
+    return () => clearTimeout(timer)
+  }, [expiresAt])
 
   let content
   if (stage === 'loading') {
@@ -28,16 +36,23 @@ function AuthPages() {
   } else if (stage === 'anonymous') {
     content = (
       <Routes>
-        <Route path="/login" element={<AuthForm key="login" onLogin={setStage} />} />
+        <Route path="/login" element={<AuthForm key="login" onLogin={setSession} notice={session.notice} />} />
         <Route path="/register" element={<AuthForm key="register" registering />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )
-  } else if (pending) {
+  } else if (stage === 'enroll' || stage === 'verify') {
     content = (
       <Routes>
-        <Route path="/mfa" element={<MfaRequired onLogout={() => setStage('anonymous')} />} />
+        <Route path="/mfa" element={<Mfa stage={stage} onSession={setSession} />} />
         <Route path="*" element={<Navigate to="/mfa" replace />} />
+      </Routes>
+    )
+  } else if (stage === 'full') {
+    content = (
+      <Routes>
+        <Route path="/dashboard" element={<Dashboard onSession={setSession} />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     )
   } else {

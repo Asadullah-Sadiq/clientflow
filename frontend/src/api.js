@@ -15,7 +15,14 @@ export async function authRequest(action, body) {
   if (response.status === 204) return
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
-    throw new Error(data?.message || 'Unable to complete the request. Please try again.')
+    const error = new Error(data?.message || 'Unable to complete the request. Please try again.')
+    error.status = response.status
+    error.code = data?.code
+    error.retryAfter = Number(response.headers.get('Retry-After'))
+    throw error
+  }
+  if (response.headers.has('X-Session-TTL-Ms')) {
+    data.expiresAt = Date.now() + Number(response.headers.get('X-Session-TTL-Ms'))
   }
   return data
 }
