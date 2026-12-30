@@ -1,39 +1,135 @@
 # ClientFlow
 
-ClientFlow is a private client-management app for freelancers and independent service providers. Users can register, sign in with a password and authenticator code, and add, view, edit, or delete their own client records.
+ClientFlow is a private client dashboard for freelancers and independent service providers. Contact details and notes can get scattered across messages, spreadsheets and notebooks. ClientFlow keeps them together and gives each user access only to their own records.
 
-## Technology
+## Features
 
-React, Vite, React Router and Tailwind CSS power the frontend. The backend uses Node.js and Express with Cloud Firestore via the Firebase Admin SDK. Authentication uses password hashing, session cookies and TOTP; Firebase Authentication is not used.
+- Register with a name, email and password. Passwords must have at least 8 characters and fit in 72 UTF-8 bytes.
+- Sign in with a password and Google Authenticator. The first sign-in shows a QR code. Later sign-ins ask for the current six-digit code.
+- Add, view, edit and delete clients. Each record has a required name and optional email, phone and notes. The dashboard shows the 100 newest records for the signed-in user.
+- Refresh the page to restore a valid session. Sign out to revoke it. Password login allows five minutes to complete MFA. Successful verification starts a fresh eight-hour session.
 
-## Local setup
+## Technology stack
 
-Prerequisites: Node.js 24 LTS and npm, a Firebase project with a default Firestore database, a service account with Firestore read/write access, and a TOTP authenticator app.
+| Area | Tools and purpose |
+| --- | --- |
+| Frontend | JavaScript, React, Vite, React Router and Tailwind CSS for the responsive interface |
+| Backend | Node.js 24, Express, Zod validation, Helmet and request rate limits |
+| Database | Cloud Firestore only, accessed from Express through the Firebase Admin SDK |
+| Authentication | Custom authentication with bcryptjs (cost 12), HS256 JWTs in HttpOnly cookies, Firestore sessions and six-digit TOTP codes. AES-256-GCM protects stored MFA secrets. |
+| Testing and CI | Vitest, Supertest, Playwright, ESLint, Vite and GitHub Actions |
 
-From the repository root, install dependencies with `npm ci --prefix backend` and `npm ci --prefix frontend`.
+The browser talks to Express through `/api`. The backend determines ownership from the verified session. The app uses neither Firebase Authentication nor the browser Firebase SDK.
 
-Copy `backend/.env.example` to `backend/.env` if it does not already exist. In PowerShell: `Copy-Item backend/.env.example backend/.env`.
+## Repository structure
 
-In `backend/.env`, set `FIREBASE_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS` to the project ID and the absolute path to the service-account JSON, respectively. Keep the key outside the repository. Leave `FIRESTORE_EMULATOR_HOST` blank for Cloud Firestore; the template defaults to port 5000 and `APP_ORIGIN=http://localhost:5173`.
+```text
+.github/workflows/ci.yml    GitHub Actions checks
+backend/
+  src/                      Express app, server, configuration and Firestore access
+    middleware/             Session checks and error handling
+    routes/                 Authentication, MFA and clients
+    utils/                  Session and TOTP helpers
+  tests/                    Isolated API tests
+  .env.example              Local configuration template
+frontend/
+  src/                      React routes, API helper and shared UI
+    pages/                  Registration, login, MFA, dashboard and status
+  website.spec.js           Browser tests with mocked API responses
+  playwright.config.js      Local Edge and Vite test settings
+docs/                       Requirements, design and testing evidence
+firestore.rules             Deny-all policy for direct client access
+```
 
-Set `JWT_SECRET` and `MFA_ENC_KEY` to two independent 32-byte random values encoded as Base64. Generate each separately in a private terminal with `node -p "require('node:crypto').randomBytes(32).toString('base64')"`. Keep `MFA_ENC_KEY` stable across restarts so existing MFA secrets remain readable. Never commit the keys or `.env`.
+## Run locally
 
-Start the backend with `npm run dev --prefix backend` and, in a second terminal, start the frontend with `npm run dev --prefix frontend`. Open http://localhost:5173 to register or sign in. The status page is at http://localhost:5173/status and the API health check is at http://localhost:5173/api/health.
+### 1. Install prerequisites and dependencies
 
-## Tests and checks
+Use Node.js 24 and npm. For a working Cloud Firestore connection, have a Firebase project with a default Firestore database and a service account with the required Firestore read/write permissions. Use Google Authenticator for sign-in. The optional browser tests require Microsoft Edge.
 
-From the repository root, run backend tests with `npm test --prefix backend`, frontend lint with `npm run lint --prefix frontend`, and a production build with `npm run build --prefix frontend`.
+Run these commands from the repository root. Each application has its own package manifest and lockfile.
 
-For browser checks, change to `frontend` and run `npx playwright test --workers=1`. The Playwright configuration starts Vite and requires Microsoft Edge. These checks mock API responses; they do not test a live backend. Backend authentication tests use an in-memory Firestore mock.
+```sh
+npm ci --prefix backend
+npm ci --prefix frontend
+```
 
-## Continuous integration
+### 2. Configure Firebase and backend settings
 
-[ClientFlow CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. GitHub Actions uses Node.js 24 on Ubuntu and installs the backend and frontend separately with `npm ci` using their lockfiles.
+Keep the service account JSON outside the repository. The Admin SDK uses Application Default Credentials through `GOOGLE_APPLICATION_CREDENTIALS`. The [Firestore rules file](firestore.rules) denies direct client reads and writes. Its presence here does not confirm that the policy is active in Firebase.
 
-The workflow runs the backend tests, frontend lint, and production build in order. A failed step fails the job. Open the **Checks** tab on a pull request or **Actions** in the repository to see the failing step and its logs.
+Copy [the template](backend/.env.example) to `backend/.env` only if the file is missing. In PowerShell, run the following from the root.
 
-Backend tests run with `NODE_ENV=test`, in-memory Firestore mocks, and disposable keys. CI requires no Firebase credentials or production secrets. The workflow ends after the build.
+```powershell
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+```
+
+Replace the placeholders in `backend/.env` locally.
+
+```dotenv
+PORT=5000
+NODE_ENV=development
+APP_ORIGIN=http://localhost:5173
+FIREBASE_PROJECT_ID=<your-project-id>
+GOOGLE_APPLICATION_CREDENTIALS="C:/path/outside-repository/service-account.json"
+FIRESTORE_EMULATOR_HOST=
+JWT_SECRET=<independent-base64-signing-key>
+MFA_ENC_KEY=<independent-base64-encryption-key>
+```
+
+- Use the exact frontend origin without a trailing slash. Leave `FIRESTORE_EMULATOR_HOST` empty for Cloud Firestore.
+- Generate each key separately by running the command below twice in a private terminal. Use one result per key, including any trailing `=`. Each must decode to 32 random bytes.
+- Keep `MFA_ENC_KEY` stable so existing enrollments remain readable. Keep keys, JSON credentials and `.env` out of the frontend, screenshots and version control.
+
+```sh
+node -p "require('node:crypto').randomBytes(32).toString('base64')"
+```
+
+### 3. Start both servers
+
+From the repository root, run `npm run dev --prefix backend` in one terminal and `npm run dev --prefix frontend` in another. Restart the backend after changing its environment.
+
+Open [ClientFlow](http://localhost:5173) and register. Sign in, scan the QR code in Google Authenticator and enter the current code. Add a sample client to try the dashboard.
+
+Vite forwards `/api` to `127.0.0.1:5000`. If the connection fails, check the backend terminal and [status page](http://localhost:5173/status). The [health endpoint](http://localhost:5173/api/health) performs a read-only check. HTTP 200 means Firestore responded successfully. HTTP 503 means Express responded but Firestore is unavailable or unconfigured.
+
+## Testing
+
+After installing dependencies, run the following from the root. The automated checks use test data and require no Firebase credentials.
+
+```sh
+npm test --prefix backend
+npm run lint --prefix frontend
+npm run build --prefix frontend
+```
+
+For the separate browser suite, run `npx playwright test --workers=1` from `frontend/` with port 4179 free. Playwright starts Vite and intercepts API requests. See the [automated checklist](docs/automated-testing.md), [manual checklist](docs/manual-testing.md) and [execution results](docs/test-results.md).
+
+## Git workflow and continuous integration
+
+The developer performs all Git operations manually in VS Code in a single repository. Each phase starts from updated `main` on a dedicated branch, such as `docs/design`, `feature/clients` or `feature/ci`. Keep commits small, link each pull request to its issue and obtain peer review and passing checks before merging. The [requirements](docs/requirements.md) list the phase branches.
+
+[ClientFlow CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. The `checks` job uses Ubuntu 22.04 and Node.js 24, installs both lockfiles with `npm ci`, then runs backend tests, frontend lint and the production build. A failed step fails the job. Playwright runs separately. Check **Actions** or the pull request's **Checks** tab for hosted results.
+
+## AWS deployment status
+
+AWS is the planned deployment target. The workflow ends after the build. Deployment is handled separately by the developer. No AWS release or hosted smoke test is verified here.
+
+## AI Tools Used
+
+| Tool | Contribution |
+| --- | --- |
+| ChatGPT | Helped with project planning, architecture guidance, phase instructions, Git workflow guidance and troubleshooting. |
+| OpenAI Codex | Assisted with implementation, documentation, code reviews, debugging, automated tests and GitHub Actions CI configuration. |
+| SkyDive | Assisted with client management implementation and testing when Codex usage was unavailable. |
+
+The developer handled Git operations in VS Code, configured Firebase, reviewed changes and performed manual testing. The testing documents distinguish automated results from manual checks that still need recorded evidence.
 
 ## Documentation
 
-[Architecture](docs/architecture.md) | [Requirements](docs/requirements.md) | [Wireframes](docs/wireframes.md)
+- [Requirements and user stories](docs/requirements.md)
+- [Architecture, data model and API](docs/architecture.md)
+- [Wireframes](docs/wireframes.md)
+- [Automated testing](docs/automated-testing.md)
+- [Manual testing and AWS smoke tests](docs/manual-testing.md)
+- [Test results and limitations](docs/test-results.md)
