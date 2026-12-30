@@ -1,10 +1,22 @@
 import express from 'express'
 import helmet from 'helmet'
+import cookieParser from 'cookie-parser'
 import { checkFirestore } from './db.js'
+import authRouter from './routes/auth.js'
+import { checkOrigin, loadSession, requireFullSession } from './middleware/auth.js'
+import { handleError } from './middleware/errors.js'
 
 const app = express()
 
 app.use(helmet())
+app.use('/api', checkOrigin)
+app.use(express.json({ limit: '32kb' }))
+app.use(cookieParser())
+app.use('/api/auth', (request, response, next) => {
+  response.set('Cache-Control', 'no-store')
+  next()
+}, authRouter)
+app.use('/api/clients', loadSession, requireFullSession)
 
 app.get('/api/health', async (request, response) => {
   const firestore = await checkFirestore()
@@ -20,5 +32,7 @@ app.get('/api/health', async (request, response) => {
 app.use('/api', (request, response) => {
   response.status(404).json({ message: 'API route not found' })
 })
+
+app.use(handleError)
 
 export default app

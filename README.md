@@ -28,7 +28,11 @@ See the [project requirements](docs/requirements.md) for the seven user stories,
 
 ## Local setup
 
-The current scaffold shows the connection status of Express and Cloud Firestore. Use Node.js 24 LTS and npm. From the repository root, install the dependencies once per checkout.
+Registration requires at least 8 characters. Both registration and login reject passwords longer than 72 UTF-8 bytes. Accented letters and emoji can use multiple bytes per character.
+
+The local [Firestore rules](firestore.rules) deny direct client reads and writes across all collections. Express uses the Admin SDK and checks access on the server. The local file alone does not change the rules in Cloud Firestore.
+
+Phase 4 supports registration and password login. Successful login opens a five-minute MFA challenge. The temporary MFA screen allows sign-out while verification is pending. Use Node.js 24 LTS and npm. From the repository root, install the dependencies once per checkout.
 
 ```powershell
 npm ci --prefix backend
@@ -52,7 +56,8 @@ npm ci --prefix frontend
    FIRESTORE_EMULATOR_HOST=
    ```
 
-4. Keep the emulator host blank for a cloud check. Ensure the terminal has no conflicting environment overrides. The backend uses Application Default Credentials to load the key from the path. Keep all private settings in the backend. Restart Express after changing them.
+4. Keep the emulator host blank for a cloud check. Ensure the terminal has no conflicting environment overrides. The backend uses Application Default Credentials to load the key from the path. Registration creates user documents, login creates session documents, and logout deletes sessions. The backend needs permission for those operations.
+5. Set `APP_ORIGIN=http://localhost:5173` and supply independent values for `JWT_SECRET` and `MFA_ENC_KEY` in `backend/.env`. Each must be 32 random bytes encoded as Base64. Generate each value separately in a private terminal using `node -p "require('node:crypto').randomBytes(32).toString('base64')"`. Store each value only in the backend environment. Both are validated at startup. Restart Express after changing them.
 
 ### Run and verify
 
@@ -68,7 +73,7 @@ Start Vite in the second terminal.
 npm run dev --prefix frontend
 ```
 
-Open [ClientFlow](http://localhost:5173). The page checks once when it loads. Select **Check again** to refresh both statuses. Each check requests a single document at `_health/connectivity`. A successful read counts even if the document is missing. The check never creates or changes documents.
+Open [ClientFlow](http://localhost:5173) to sign in or register. The [connection status page](http://localhost:5173/status) checks once when it loads. Select **Check again** to refresh both statuses. Each check requests a single document at `_health/connectivity`. A successful read counts even if the document is missing. The check never creates or changes documents.
 
 Open [the direct API](http://127.0.0.1:5000/api/health) or [the Vite proxy](http://localhost:5173/api/health) to inspect the response.
 
@@ -84,6 +89,7 @@ Open [the direct API](http://127.0.0.1:5000/api/health) or [the Vite proxy](http
 ```powershell
 npm run lint --prefix frontend
 npm run build --prefix frontend
+npm test --prefix backend
 ```
 
-Keep automated database tests isolated with `NODE_ENV=test`, the local Firestore emulator, and the `demo-clientflow` project. The cloud setup above is for manual verification.
+The authentication tests use a fresh in-memory Firestore mock and disposable keys. Future emulator tests must use `NODE_ENV=test`, the local Firestore emulator, and the `demo-clientflow` project. The cloud setup above is for manual verification.

@@ -1,1 +1,49 @@
 @import "tailwindcss";
+
+.auth-background {
+  background: radial-gradient(ellipse at top, #e6ebff, transparent 65%), #f7f9fd;
+  color: #111b36;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #697aff, #4338ca);
+  display: grid;
+  place-items: center;
+}
+
+.brand-mark::after {
+  content: "";
+  width: 17px;
+  height: 4px;
+  border-radius: 4px;
+  background: white;
+  box-shadow: -3px 7px 0 -0.5px #c7d2fe;
+  transform: translate(1px, -3px) skewX(-25deg);
+}
+
+.auth-background h1 {
+  @apply text-[28px] font-semibold tracking-tight;
+}
+
+.auth-background label {
+  @apply block text-sm font-medium text-slate-800;
+}
+
+.auth-background input {
+  @apply mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base font-normal outline-none focus:border-indigo-500 focus:ring-3 focus:ring-indigo-100;
+}
+
+.auth-background [role="alert"] {
+  @apply text-sm text-red-700;
+}
+
+.primary {
+  @apply w-full cursor-pointer rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60;
+}
+
+.auth-background a {
+  @apply font-semibold text-indigo-700 hover:underline;
+}
