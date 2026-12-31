@@ -1,6 +1,6 @@
 # ClientFlow architecture
 
-This design implements the [approved requirements](requirements.md) through local development, testing, and GitHub Actions checks. See the [screen wireframes](wireframes.md) for the user-facing flow.
+This document describes the implemented application and its original design decisions. See the [requirements](requirements.md), [original wireframes](wireframes.md) and [AWS deployment guide](aws-deployment.md).
 
 ## Request flow
 
@@ -15,9 +15,9 @@ UI -.->|"Scan setup QR"| Auth["Authenticator app"]
 Auth -.->|"User enters TOTP code"| UI
 ```
 
-The Express API validates requests, manages password and TOTP authentication and sessions, and checks client-record ownership. It accesses Firestore through the server-side Admin SDK; the browser does not access Firestore directly. In local development, Vite proxies /api to Express. The backend can connect to Cloud Firestore or an emulator when configured. Firebase Authentication is not used.
+The Express API validates requests, manages password and TOTP authentication and sessions, and checks client-record ownership. The backend accesses Cloud Firestore through the Firebase Admin SDK using Application Default Credentials. ClientFlow uses custom authentication. Vite proxies `/api` in local development. In production, Nginx serves the built frontend over HTTPS and proxies `/api` to the loopback Express listener managed by systemd.
 
-## Planned folder structure
+## Repository structure
 
 ```text
 clientflow/
@@ -26,27 +26,29 @@ clientflow/
     requirements.md
     architecture.md
     wireframes.md
-    test-results.md            (testing phase)
+    test-results.md
+    aws-deployment.md
+    final-submission-checklist.md
   frontend/
     vite.config.js             (development proxy)
     src/
       App.jsx                  (routes and session state)
       api.js                   (shared request helper)
       index.css
-      pages/                   (Register, Login, MFA, Clients)
+      pages/                   (auth form, MFA, dashboard, status)
   backend/
     .env.example               (configuration names and safe examples)
     src/
       app.js                   (Express setup and routes)
       server.js                (start listener)
       db.js                    (Firestore initialization)
-      routes/                  (auth.js, clients.js)
+      routes/                  (auth.js, mfa.js, clients.js)
       middleware/              (auth.js, errors.js)
       utils/                   (session.js, totp.js)
-    tests/                     (auth.test.js, clients.test.js)
-  firebase.json
+    tests/                     (auth.test.js, mfa.test.js, clients.test.js)
+  deploy/                      (Nginx, systemd, IAM, SSM and release scripts)
   firestore.rules
-  .github/workflows/ci-cd.yml   (tests, lint, and build checks)
+  .github/workflows/ci.yml      (checks and deployment)
 ```
 
 ## Firestore documents
@@ -103,10 +105,11 @@ Use `Cache-Control: no-store` on session and MFA responses. Keep passwords, hash
 | Component | State and events |
 | --- | --- |
 | App | Load the session on navigation initialization. Show loading while it resolves. Route anonymous users to Login for protected screens, pending users to MFA, and full sessions to Clients. Keep Registration accessible to anonymous users. |
-| Register | Track name, email, password, validation errors, and submission state. `handleChange` updates fields and `handleRegister` submits and opens Login on success. |
-| Login | Track email, password, errors, and submission state. `handleLogin` submits credentials and opens MFA using the returned stage. |
+| AuthForm | Shares registration and login logic. `handleChange` updates fields and `handleSubmit` creates an account or starts an MFA challenge. |
 | MFA | `loadQr` runs for enroll only. `handleTokenChange` keeps the code as text to preserve leading zeroes. `handleVerify` submits it and opens Clients on success. |
-| Clients | `loadClients` fetches the list. `handleAdd` and `handleEdit` open the form. `handleChange` updates fields. `handleSave` creates or updates a record. `handleDelete` confirms deletion before sending it. `handleLogout` ends the session. |
+| Dashboard | `loadClients` fetches records for the responsive list. `openForm` opens add or edit mode. `handleSave` creates or updates a record and `handleDelete` sends the confirmed deletion. |
+| SignOutButton | `handleLogout` ends the session and moves the app to the anonymous stage. |
+| StatusPage | Shows whether the API and Firestore are reachable. |
 
 The shared request helper sends same-origin cookies, serializes JSON bodies, handles 204 without parsing a body, and surfaces safe, readable errors. Disable repeat submissions while requests are in progress.
 
@@ -125,4 +128,6 @@ A successful write completes the action before the list reloads. Close and reset
 
 ## Testing
 
-Use Vitest and Supertest with an isolated `demo-clientflow` Firestore emulator and test-only keys. Check the host and demo project before cleanup. Exercise the [approved test cases](requirements.md#non-functional-requirements), including MFA replay, two-account isolation, and revocation. Record test results and the tested commit SHA. GitHub Actions runs tests, frontend lint, and build checks on pull requests targeting main and pushes to main.
+The original test plan called for Firestore emulator integration tests. The implemented Vitest and Supertest suites use in-memory Firestore mocks and test-only keys. Local Playwright tests use mocked API responses. The emulator remains an optional development mode for a separately configured `demo-` project. See the [automated testing guide](automated-testing.md) and [test results](test-results.md) for coverage and evidence gaps.
+
+[GitHub Actions](../.github/workflows/ci.yml) runs backend tests, frontend lint and the production build for pull requests targeting `main` and pushes to `main`. A successful `main` push can deploy the same commit through S3 and Systems Manager.

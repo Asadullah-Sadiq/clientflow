@@ -2,7 +2,17 @@
 
 This checklist maps to the tests in the repository. Each numbered item represents one test runner case, including each parameterized example. See [test results](test-results.md) for the dated run and [manual testing](manual-testing.md) for the remaining checks.
 
-The Phase 8A local regression run reported **36 passing application tests**. That count includes 19 authentication and production security tests, 11 MFA tests, 3 client tests and 3 mocked Playwright browser tests. ESLint and the production build also passed. The dated results file records the earlier 32-test run.
+## Latest recorded results
+
+| Environment | Check | Result |
+| --- | --- | --- |
+| Local Phase 8A run | Backend Vitest | 33/33 passed, including 19 authentication and production security, 11 MFA and 3 client tests |
+| Local Phase 8A run | Playwright with mocked API responses | 3/3 passed |
+| Local Phase 8A run | Total automated application tests | **36 passed** |
+| Local Phase 8A run | Frontend ESLint and Vite production build | Both passed |
+| GitHub-hosted CI | Backend tests, frontend lint and production build | Passed as reported by the project owner |
+
+GitHub CI runs the backend suite, lint and build. Playwright was run locally. For the earlier test run and production deployment history, see [test results](test-results.md).
 
 ## Tools and commands
 
@@ -26,7 +36,7 @@ All three backend suites replace `src/db.js` with in-memory document stores. Eac
 
 The authentication and MFA suites exercise session cookies. The client suite substitutes session lookup with test-only identities and stages. The browser tests intercept `/api/**` and supply fixed responses. No live database, service account, production secret or database cleanup is required.
 
-The [design](architecture.md) calls for a `demo-clientflow` Firestore emulator. The current tests use mocks. They do not verify real Firestore queries, transaction retries, persistent storage, access rules or the health endpoint. In particular, the client mock ignores `orderBy` and `limit`.
+The original design called for a Firestore emulator. The implemented suites use mocks, so real Firestore queries, transaction retries, persistent storage, access rules and health checks require separate evidence. In particular, the client mock ignores `orderBy` and `limit`. See the [manual checklist](manual-testing.md) for those checks.
 
 ## Registration, login and sessions
 

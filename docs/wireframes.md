@@ -1,6 +1,6 @@
 # ClientFlow wireframes
 
-The four screens below use text boxes to show the main controls. Loading, validation, and error messages appear in the relevant screen or form.
+These four original wireframes show the intended controls and user states. The released dashboard renders client records as a responsive list. The [architecture](architecture.md) describes the implemented screen structure and status page.
 
 ## 1. Registration
 
