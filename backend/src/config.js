@@ -12,6 +12,9 @@ const url = URL.parse(appOrigin)
 if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== appOrigin) {
   throw new Error('Set APP_ORIGIN to the exact frontend origin without a trailing slash.')
 }
+if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') {
+  throw new Error('APP_ORIGIN must use HTTPS in production.')
+}
 
 export const jwtSecret = readKey('JWT_SECRET')
 export const mfaKey = readKey('MFA_ENC_KEY')

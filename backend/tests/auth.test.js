@@ -29,6 +29,7 @@ vi.mock('../src/db.js', () => ({
 }))
 
 const origin = 'http://localhost:5173'
+const productionOrigin = 'https://clientflow.example'
 const secret = randomBytes(32)
 const credentials = { email: 'test@example.com', password: 'example password' }
 const account = { ...credentials, name: 'Test User' }
@@ -46,8 +47,15 @@ beforeEach(async () => {
   app = (await import('../src/app.js')).default
 })
 
+async function useProductionApp() {
+  vi.resetModules()
+  process.env.NODE_ENV = 'production'
+  process.env.APP_ORIGIN = productionOrigin
+  app = (await import('../src/app.js')).default
+}
+
 function post(action, body) {
-  return request(app).post(`/api/auth/${action}`).set('Origin', origin).send(body)
+  return request(app).post(`/api/auth/${action}`).set('Origin', process.env.APP_ORIGIN).send(body)
 }
 
 async function signIn(enrolled = false) {
@@ -179,14 +187,72 @@ test('limits registration and login attempts independently', async () => {
   await post('login', {}).expect(429)
 })
 
-test('sets Secure on both the production session cookie and its removal', async () => {
-  vi.resetModules()
+test('trusts only loopback proxies in production and ignores forwarded headers otherwise', async () => {
+  // This diagnostic route exists only on the isolated test app.
+  function checkProxy() {
+    app.get('/proxy-test', (req, res) => res.json({ ip: req.ip, secure: req.secure }))
+    return request(app).get('/proxy-test')
+      .set('X-Forwarded-For', '192.0.2.10')
+      .set('X-Forwarded-Proto', 'https')
+  }
+
+  const local = await checkProxy().expect(200)
+  expect(local.body.ip).not.toBe('192.0.2.10')
+  expect(local.body.secure).toBe(false)
+
+  await useProductionApp()
+  const trust = app.get('trust proxy fn')
+  expect(trust('127.0.0.1')).toBe(true)
+  expect(trust('::1')).toBe(true)
+  expect(trust('10.0.0.1')).toBe(false)
+  expect(trust('192.0.2.10')).toBe(false)
+  await checkProxy().expect(200, { ip: '192.0.2.10', secure: true })
+})
+
+test('production registration and login limits apply per forwarded client IP', async () => {
+  await useProductionApp()
+  for (const [action, limit] of [['register', 5], ['login', 10]]) {
+    const attempt = ip => post(action, {}).set('X-Forwarded-For', ip)
+    for (let i = 0; i < limit; i++) await attempt('192.0.2.10').expect(400)
+    await attempt('192.0.2.10').expect(429)
+    await attempt('192.0.2.11').expect(400)
+    await attempt('192.0.2.11, 192.0.2.10').expect(429)
+  }
+})
+
+test('production writes require the exact HTTPS Origin regardless of proxy headers', async () => {
+  await useProductionApp()
+  for (const method of ['post', 'patch', 'delete']) {
+    const write = () => request(app)[method]('/api/clients')
+      .set('X-Forwarded-Proto', 'https')
+      .set('X-Forwarded-Host', 'clientflow.example')
+    await write().expect(403)
+    for (const wrong of ['http://clientflow.example', productionOrigin + ':8443', productionOrigin + '.invalid']) {
+      await write().set('Origin', wrong).expect(403)
+    }
+    // The correct origin reaches the session guard, which still requires login.
+    await write().set('Origin', productionOrigin).expect(401)
+  }
+})
+
+test('production startup rejects HTTP and non-canonical origins', async () => {
   process.env.NODE_ENV = 'production'
-  app = (await import('../src/app.js')).default
+  for (const value of ['http://clientflow.example', productionOrigin + '/', productionOrigin + '/login']) {
+    vi.resetModules()
+    process.env.APP_ORIGIN = value
+    await expect(import('../src/config.js')).rejects.toThrow('APP_ORIGIN')
+  }
+})
+
+test('production login and logout both use Secure, HttpOnly and SameSite=Lax', async () => {
+  await useProductionApp()
   const { cookie, header } = await signIn()
-  expect(cookie).toContain('; Secure')
   const result = await post('logout').set('Cookie', header).expect(204)
-  expect(result.headers['set-cookie'][0]).toContain('; Secure')
+  for (const value of [cookie, result.headers['set-cookie'][0]]) {
+    expect(value).toContain('; Secure')
+    expect(value).toContain('; HttpOnly')
+    expect(value).toContain('; SameSite=Lax')
+  }
 })
 
 test('rejects missing, malformed and reused startup secrets', async () => {

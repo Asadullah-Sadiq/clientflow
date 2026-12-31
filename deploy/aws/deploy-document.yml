@@ -1,0 +1,24 @@
+schemaVersion: '2.2'
+description: Install a verified ClientFlow release using the fixed local helper.
+parameters:
+  Commit:
+    type: String
+    description: Lowercase commit SHA
+    allowedPattern: '^[0-9a-f]{40}$'
+    interpolationType: ENV_VAR
+  Checksum:
+    type: String
+    description: Lowercase SHA-256 of the compressed release
+    allowedPattern: '^[0-9a-f]{64}$'
+    interpolationType: ENV_VAR
+mainSteps:
+  - action: aws:runShellScript
+    name: deployClientFlow
+    precondition:
+      StringEquals:
+        - platformType
+        - Linux
+    inputs:
+      timeoutSeconds: '900'
+      runCommand:
+        - 'exec /usr/local/lib/clientflow/deploy.sh "$SSM_Commit" "$SSM_Checksum"'

@@ -9,6 +9,11 @@ import { handleError } from './middleware/errors.js'
 
 const app = express()
 
+if (process.env.NODE_ENV === 'production') {
+  // Nginx must replace X-Forwarded-For and X-Forwarded-Proto with the client IP and scheme.
+  app.set('trust proxy', 'loopback')
+}
+
 app.use(helmet())
 app.use('/api/auth', (request, response, next) => {
   response.set('Cache-Control', 'no-store')

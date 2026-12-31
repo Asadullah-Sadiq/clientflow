@@ -2,6 +2,8 @@
 
 This checklist maps to the tests in the repository. Each numbered item represents one test runner case, including each parameterized example. See [test results](test-results.md) for the dated run and [manual testing](manual-testing.md) for the remaining checks.
 
+The Phase 8A local regression run reported **36 passing application tests**. That count includes 19 authentication and production security tests, 11 MFA tests, 3 client tests and 3 mocked Playwright browser tests. ESLint and the production build also passed. The dated results file records the earlier 32-test run.
+
 ## Tools and commands
 
 Use Node.js 24 and npm. From the repository root, install both dependency sets and run the same checks as CI.
@@ -28,7 +30,7 @@ The [design](architecture.md) calls for a `demo-clientflow` Firestore emulator. 
 
 ## Registration, login and sessions
 
-[auth.test.js](../backend/tests/auth.test.js) contains 15 cases.
+[auth.test.js](../backend/tests/auth.test.js) contains 19 cases.
 
 | ID | Check |
 | --- | --- |
@@ -45,8 +47,12 @@ The [design](architecture.md) calls for a `demo-clientflow` Firestore emulator. 
 | A11 | Logout removes the session, clears the cookie and rejects replay. Repeating logout without a cookie still returns 204. |
 | A12 | Reject missing or incorrect write origins with 403 and JSON over 32 KB with 413. |
 | A13 | Check independent IP limits. Registration request six and login request eleven return 429 within the 15-minute windows. |
-| A14 | Set Secure on both creation and removal of the production cookie. |
-| A15 | Reject missing, malformed or reused startup keys. |
+| A14 | Trust only loopback proxies in production and ignore forwarded headers outside production. |
+| A15 | Apply registration and login limits per forwarded client IP in production. |
+| A16 | Require the exact HTTPS Origin for production writes regardless of proxy headers. |
+| A17 | Reject HTTP and non-canonical origins at production startup. |
+| A18 | Set Secure, HttpOnly and SameSite=Lax on both creation and removal of the production cookie. |
+| A19 | Reject missing, malformed or reused startup keys. |
 
 ## Google Authenticator MFA
 
@@ -88,11 +94,11 @@ The [design](architecture.md) calls for a `demo-clientflow` Firestore emulator. 
 
 ## GitHub Actions checklist
 
-[ClientFlow CI](../.github/workflows/ci.yml) defines one `checks` job for pull requests targeting `main` and pushes to `main`.
+[ClientFlow CI](../.github/workflows/ci.yml) runs the `checks` job for pull requests targeting `main` and pushes to `main`.
 
 1. Check out the repository with read-only contents permission and set up Node.js 24 on Ubuntu 22.04.
 2. Run both `npm ci` commands using the separate lockfiles.
 3. Run the backend tests with `NODE_ENV=test`, then frontend lint and the production build. A failed command fails the job.
 4. Check the hosted run in **Actions** or the pull request's **Checks** tab. Record the run link, commit and outcome separately from local results.
 
-The workflow stops after the build. It does not run Playwright, use Firebase credentials or deploy to AWS.
+Playwright runs separately. A successful `main` push can proceed to the deployment job for the same commit. That job validates the production archive and checks the public HTTPS frontend and read-only API health after SSM succeeds. These checks are separate from the 36 application tests. See the [AWS deployment guide](aws-deployment.md).
