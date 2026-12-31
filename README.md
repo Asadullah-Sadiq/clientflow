@@ -1,13 +1,16 @@
 # ClientFlow
 
-ClientFlow is a private client dashboard for freelancers and independent service providers. Contact details and notes can get scattered across messages, spreadsheets and notebooks. ClientFlow keeps them together and gives each user access only to their own records.
+ClientFlow is a private client dashboard for freelancers and independent service providers. It keeps contact details and notes in one place and gives each signed-in user access to their own records. The React frontend and Express API are deployed on AWS EC2 and use Cloud Firestore.
 
-## Features
+**Live application** [https://3.27.47.227](https://3.27.47.227)
+
+## Completed features
 
 - Register with a name, email and password. Passwords must have at least 8 characters and fit in 72 UTF-8 bytes.
 - Sign in with a password and Google Authenticator. The first sign-in shows a QR code. Later sign-ins ask for the current six-digit code.
 - Add, view, edit and delete clients. Each record has a required name and optional email, phone and notes. The dashboard shows the 100 newest records for the signed-in user.
 - Refresh the page to restore a valid session. Sign out to revoke it. Password login allows five minutes to complete MFA. Successful verification starts a fresh eight-hour session.
+- Use the responsive dashboard on desktop and mobile, with validation and feedback for client changes.
 
 ## Technology stack
 
@@ -24,7 +27,7 @@ The browser talks to Express through `/api`. The backend determines ownership fr
 ## Repository structure
 
 ```text
-.github/workflows/ci.yml    GitHub Actions checks
+.github/workflows/ci.yml    GitHub Actions checks and deployment
 backend/
   src/                      Express app, server, configuration and Firestore access
     middleware/             Session checks and error handling
@@ -37,7 +40,8 @@ frontend/
     pages/                  Registration, login, MFA, dashboard and status
   website.spec.js           Browser tests with mocked API responses
   playwright.config.js      Local Edge and Vite test settings
-docs/                       Requirements, design and testing evidence
+deploy/                     Nginx, systemd, packaging and release scripts
+docs/                       Requirements, design, testing and deployment
 firestore.rules             Deny-all policy for direct client access
 ```
 
@@ -95,7 +99,7 @@ Vite forwards `/api` to `127.0.0.1:5000`. If the connection fails, check the bac
 
 ## Testing
 
-After installing dependencies, run the following from the root. The automated checks use test data and require no Firebase credentials.
+After installing dependencies, run the following from the root. Backend tests use in-memory Firestore mocks and disposable keys. The automated suite runs without a configured Firestore emulator or Firebase credentials.
 
 ```sh
 npm test --prefix backend
@@ -113,19 +117,19 @@ The developer performs all Git operations manually in VS Code in a single reposi
 
 ## AWS continuous deployment
 
-A push to `main` can deploy the same commit after CI passes. An Ubuntu 24.04 x64 runner builds the frontend and packages the backend production dependencies. GitHub Actions uses a restricted IAM user's access keys from repository secrets. The workflow uploads a private S3 artifact, runs `ClientFlow-Deploy` through Systems Manager and verifies the public HTTPS site and API.
+A pull request runs CI during review. Merging it updates `main`, which triggers a push workflow. Once CI passes for that commit, the deployment job checks that the commit is still the tip of `main` before dispatch. An Ubuntu 24.04 x64 runner builds the frontend and packages the backend production dependencies. GitHub Actions uses a restricted IAM user's access keys from repository secrets. The workflow uploads a private S3 artifact, runs `ClientFlow-Deploy` through Systems Manager and checks the public HTTPS site and API.
 
-The production origin is [https://3.27.47.227](https://3.27.47.227). The developer reported that EC2 preparation is complete. The new deployment workflow has been validated locally and its first hosted execution remains pending. See the [AWS deployment guide](docs/aws-deployment.md) for configuration, key rotation and rollback.
+The project owner confirmed that GitHub-hosted CI passed and AWS deployment succeeded after a retry. The [test results](docs/test-results.md) record the initial deployment issues and the evidence still to capture. See the [AWS deployment guide](docs/aws-deployment.md) for configuration, key rotation and rollback.
 
 ## AI Tools Used
 
 | Tool | Contribution |
 | --- | --- |
-| ChatGPT | Helped with project planning, architecture guidance, phase instructions, Git workflow guidance and troubleshooting. |
-| OpenAI Codex | Assisted with implementation, documentation, code reviews, debugging, automated tests and GitHub Actions CI configuration. |
-| SkyDive | Assisted with client management implementation and testing when Codex usage was unavailable. |
+| ChatGPT | Helped plan the project and architecture, break work into phases, outline the Git workflow and troubleshoot issues. |
+| OpenAI Codex | Implemented and reviewed repository changes, debugged code, wrote and ran automated tests, configured GitHub Actions CI/CD and prepared documentation. |
+| SkyDive | Assisted with client management implementation and testing when Codex was unavailable. |
 
-The developer handled Git operations in VS Code, configured Firebase, reviewed changes and performed manual testing. The testing documents distinguish automated results from manual checks that still need recorded evidence.
+The project owner handled Git operations in VS Code, configured Firebase and AWS, reviewed changes and performed production manual testing.
 
 ## Documentation
 
@@ -136,3 +140,4 @@ The developer handled Git operations in VS Code, configured Firebase, reviewed c
 - [Manual testing and AWS smoke tests](docs/manual-testing.md)
 - [Test results and limitations](docs/test-results.md)
 - [AWS deployment guide](docs/aws-deployment.md)
+- [Final submission checklist](docs/final-submission-checklist.md)

@@ -2,7 +2,18 @@
 
 ClientFlow runs on Ubuntu 24.04 EC2 in Sydney (`ap-southeast-2`). Nginx serves the React build over HTTPS and proxies `/api` to Express on loopback port 5000. The `clientflow.service` systemd unit runs Express as the `clientflow` user. Firestore remains the database.
 
-The project owner reported that server preparation is complete. Phase 8E adds the workflow. The first hosted run of this workflow remains unverified.
+The project owner confirmed that ClientFlow is live at [https://3.27.47.227](https://3.27.47.227) after a successful GitHub Actions deployment retry. The [test results](test-results.md#production-incident-history) record the initial Firebase path failure and the reported production origin resolution.
+
+## Production configuration
+
+| Component | Configuration |
+| --- | --- |
+| EC2 | t3.micro, Ubuntu 24.04, Sydney. Node.js 24.24.0 at `/usr/local/bin/node`. |
+| Nginx and HTTPS | Serves the React build from `/opt/clientflow/current/frontend/dist`, proxies `/api` to `127.0.0.1:5000` and overwrites forwarded headers. Let's Encrypt serves HTTPS. HTTP redirects to HTTPS except for the ACME challenge under `/var/www/html`. The owner previously reported a passing renewal simulation. |
+| systemd | `clientflow.service` runs as the non-root `clientflow` user and loads `/etc/clientflow/backend.env`. Production uses the exact HTTPS origin and Secure session cookies. |
+| S3 | Private bucket `clientflow-releases-20261231` stores commit-addressed artifacts with lifecycle cleanup. |
+| IAM and SSM | The restricted GitHub IAM user uploads artifacts and invokes `ClientFlow-Deploy`. The attached `ClientFlowEC2Role` lets the managed instance communicate with SSM and download releases. The helper runs from `/usr/local/lib/clientflow/`. |
+| GitHub Actions | CI checks gate the deploy job for the same push to `main`, including a push created by a pull request merge. |
 
 ## Repository configuration
 
@@ -31,9 +42,11 @@ Use the [restricted permissions template](../deploy/aws/github-deploy-policy.jso
 4. S3 receives the release at `releases/<commit-sha>.tar.gz` with a conditional write. If the object already exists, it stays in place. EC2 can reuse an already verified local release with the same digest, or download and verify the S3 object. A different digest prevents activation. For a build that produced different bytes, investigate the discrepancy and use a new reviewed commit. [Amazon S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
 5. The runner sends the commit and digest to the restricted SSM document and polls the instance invocation. EC2 locks release changes, restarts systemd and verifies Express, Firestore and local Nginx over HTTPS. On activation failure it attempts to restore the previous release. On success, the runner checks the public HTTPS homepage against the built HTML and verifies all three API health fields. [GitHub Actions concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)
 
-## First run and recovery
+## Deployment verification and recovery
 
-- Before the first approved push, verify the staged application routes are active in the existing Nginx HTTPS site. Confirm the ACME webroot and HTTP redirect, the installed SSM document, and the non-root systemd unit. The deployment helper expects Nginx to serve the candidate release during activation.
+- The project owner reported successful CI and CD after the retry and completed production manual testing. The workflow gates success on SSM completion, the public HTTPS frontend and the Firestore-backed health response.
+- The Phase 9A public HTTPS check returned HTTP 200 for both the homepage and [API health](https://3.27.47.227/api/health). The health response reported the backend and Firestore as healthy.
+- To complete the submission evidence, capture the Actions run URL and deployed commit SHA, and record the six smoke checks by case ID. See the [final submission checklist](final-submission-checklist.md) and [manual testing record](manual-testing.md).
 - If a job fails or is canceled after SSM dispatch, check its command ID in Systems Manager before retrying. SSM can continue after the runner stops. The instance lock serializes helper operations, and the freshness check applies at dispatch time. A newer commit can arrive while an earlier deployment is already running.
 - A public check failure after SSM succeeds marks the workflow failed. Inspect the certificate, routing and service status first. If a release rollback is needed, an administrator can run `sudo /usr/local/lib/clientflow/rollback.sh` on EC2 and verify the public site and API. Rollback requires a previously verified release.
 

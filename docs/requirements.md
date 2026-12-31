@@ -18,7 +18,7 @@ Freelancers and independent service providers often keep client details across s
 
 ## Functional requirements
 
-- Provide registration, login, MFA setup and verification, and a client dashboard with a table, add/edit form, delete confirmation, and sign-out action.
+- Provide registration, login, MFA setup and verification, and a client dashboard with a responsive list, add/edit form, delete confirmation, and sign-out action.
 - Use Firestore as the only database. Store user accounts under `users/{userId}`, client records under `users/{userId}/clients/{clientId}`, and authentication challenges and sessions under `sessions/{sessionId}`. Derive the user ID from the SHA-256 hash of the normalized email and use an atomic document create to reject duplicate registrations. Use Firestore-generated client IDs.
 - Issue a five-minute pending session after password verification. After MFA succeeds, atomically consume the pending session, record the accepted TOTP time step, and create a fresh eight-hour session. Restore the appropriate screen from server session state on refresh.
 - Support listing, adding, editing, and deleting client records through the Express API. Derive the owner from the verified session for every client operation.
@@ -31,7 +31,7 @@ Freelancers and independent service providers often keep client details across s
 - **Input validation.** Use strict Zod schemas and a 32 KB JSON body limit. Trim and lowercase emails before lookup. Require at least 8 characters at registration. Reject passwords exceeding 72 UTF-8 bytes at registration and login before bcrypt processing. Require a client name, enforce reasonable field lengths, validate optional email addresses when provided, and allow updates only to client fields. Accept only 20-character alphanumeric client IDs. Return 400 for invalid input, 409 for duplicate registration, and sanitized errors for unexpected failures. Use a generic 401 for invalid login credentials.
 - **Configuration.** At startup, require the exact application origin and validate that the independent JWT signing and MFA encryption keys each decode to 32 bytes. Keep credentials and secret keys out of the repository. Reject emulator configuration in production.
 - **Usability.** Show clear validation and error messages, prevent repeated submissions while requests are in progress, and preserve leading zeroes in MFA codes.
-- **Testing.** Run Vitest and Supertest against an isolated Firestore emulator using the `demo-clientflow` project and test-only keys. Verify the emulator host and `demo-` project before any test cleanup. Use disposable accounts and sample client data for manual checks.
+- **Testing.** Use in-memory Firestore mocks and test-only keys for Vitest and Supertest, and intercept API requests for local Playwright tests. The original plan called for emulator integration testing. Emulator coverage remains a separate evidence gap. Use disposable accounts and sample client data for manual checks.
 - **Test coverage and evidence.** Verify registration and duplicate rejection, wrong passwords, pending-session restrictions, MFA enrollment and verification, invalid and expired codes, replay and attempt limits, client CRUD and persistence, two-account isolation, logout, expired sessions, wrong-origin requests, and the health endpoint. Record pass/fail results and the tested commit SHA in `docs/test-results.md` during testing. Run tests, frontend lint, and the frontend build in GitHub Actions on pull requests targeting `main` and pushes to `main`.
 
 ## Development milestones
@@ -40,10 +40,12 @@ Freelancers and independent service providers often keep client details across s
 | --- | --- | --- |
 | 1. Planning | `docs/planning` | Document scope, requirements, and seven stories with acceptance criteria for GitHub issues. |
 | 2. Design | `docs/design` | Sketch the four screens, request flow, and Firestore document structure. |
-| 3. Setup | `feature/setup` | Scaffold React and Express, connect the Firestore emulator, and verify the health endpoint. |
+| 3. Setup | `feature/setup` | Scaffold React and Express, connect Cloud Firestore and verify the health endpoint. The original plan used an emulator. |
 | 4. Password authentication | `feature/auth` | Implement registration, password login, and pending sessions. Verify that pending sessions cannot access client routes. |
 | 5. MFA | `feature/mfa` | Implement QR enrollment and TOTP verification. Verify attempt limits, replay prevention, and session rotation. |
 | 6. Client management | `feature/clients` | Build the private CRUD API and dashboard. Verify persistence and owner isolation. |
 | 7. Testing and CI | `feature/ci` | Run automated and manual checks, record results, and enable test, lint, and build checks in GitHub Actions. |
 
 Each branch starts from updated `main`. Use small commits and a separate pull request linked to its issue. A fellow intern reviews the PR, and checks pass before merge. All Git commands are run manually in VS Code.
+
+The later deployment and submission phases are recorded in the [AWS deployment guide](aws-deployment.md) and [final submission checklist](final-submission-checklist.md).

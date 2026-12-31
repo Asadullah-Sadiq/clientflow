@@ -1,5 +1,26 @@
 # ClientFlow test results
 
+## Latest recorded results
+
+| Environment | Result | Evidence |
+| --- | --- | --- |
+| Local Phase 8A | Vitest 33/33 and Playwright 3/3 passed, for 36 application tests. Frontend lint and production build passed. | Phase 8A regression run and [automated testing checklist](automated-testing.md) |
+| GitHub-hosted CI | Backend test, frontend lint and production build checks passed. | Confirmed by the project owner |
+| AWS continuous deployment | The deployment retry succeeded and ClientFlow went live on EC2. | Confirmed by the project owner |
+| Public HTTPS spot check | The homepage and `/api/health` returned HTTP 200. The API reported `status`, `backend` and `firestore` as `ok`. | Read-only HTTPS requests during Phase 9A |
+| Production manual testing | The project owner completed production testing. | [Manual testing record](manual-testing.md) lists the cases that still need an individual result. |
+
+The hosted run URL, deployed commit SHA and deployment timestamp were unspecified.
+
+## Production incident history
+
+| Issue | Outcome |
+| --- | --- |
+| Firebase credential path | The initial deployment used a Windows path for `GOOGLE_APPLICATION_CREDENTIALS`. Ubuntu could not use that path to load the service account JSON. The setting was corrected to the absolute Linux path of the JSON on EC2. The server layout uses `/etc/clientflow/firebase-service-account.json`. The deployment retry succeeded. |
+| Production origin | The project owner reported an origin issue and confirmed its resolution. The exact change and error details were unspecified. The expected production origin is `https://3.27.47.227` without a trailing slash. |
+
+## Earlier local run
+
 **2026-12-30 (UTC+05:00) · Local Windows run**
 
 The final local runs passed **29 backend tests and 3 browser tests**. Frontend lint and the production build also passed. The browser suite required a retry. These results apply to the working directory tested locally.
@@ -13,7 +34,7 @@ The final local runs passed **29 backend tests and 3 browser tests**. Frontend l
 
 ## Local execution
 
-Case IDs correspond to the [automated testing checklist](automated-testing.md). The table counts the final run of each suite once.
+The table counts the final run of each suite once. Authentication IDs refer to the checklist before the Phase 8A cases were added.
 
 | Check | Passed | Failed | Evidence |
 | --- | ---: | ---: | --- |
@@ -46,15 +67,14 @@ npx.cmd --no-install playwright test --workers=1 --reporter=list --output="$env:
 
 ## Known issues and limits of the evidence
 
-- **Database coverage** — The [requirements](requirements.md) describe emulator checks. The current suites mock Firestore in memory. No emulator or live Cloud Firestore was contacted. Real transactions, persistence, direct-access rules and the health endpoint remain unverified.
+- **Database coverage** — The original plan called for emulator checks. The automated application suites mock Firestore in memory. Emulator integration, real transactions and direct-access rules need separate evidence.
 - **Client queries** — The mock ignores ordering and limits. The newest-100 requirement needs manual case C10. The client suite also substitutes session lookup, so it does not exercise actual sign-in through a client write.
 - **Browser scope** — Playwright checks anonymous redirection, blank-name validation and list retry with mocked responses. It does not verify a physical authenticator, connected client workflows or responsive layout. A running Vite instance can prevent this suite from starting.
-- **Design references** — The planned folder structure in [architecture](architecture.md) mentions `ci-cd.yml` and `firebase.json`. The actual workflow is [ci.yml](../.github/workflows/ci.yml). There is no root `firebase.json` in this checkout.
 
 ## Evidence still pending
 
 | Environment | Status | Evidence needed |
 | --- | --- | --- |
-| Manual testing | Pending | Observations and Pass or Fail for the 58 local cases in the [manual checklist](manual-testing.md). |
-| GitHub-hosted CI | Unverified | A run link, commit SHA and job outcome for the relevant pull request or push to `main`. Only the workflow definition was reviewed here. Playwright is separate. |
-| AWS | Unverified | A confirmed release and results for the six post-deployment cases W01–W06. No deployment or AWS smoke tests were performed during this review. |
+| Manual testing | Completion reported | Record individual observations, environment and build for the cases listed in the [manual checklist](manual-testing.md). |
+| GitHub-hosted CI and CD | Success reported | Attach the matching Actions run URL and commit SHA. |
+| AWS production follow-up | Deployment success reported | Capture the release timestamp and the six production smoke test outcomes by case ID. |
