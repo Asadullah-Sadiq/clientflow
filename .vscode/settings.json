@@ -1,1 +1,6 @@
-{"css.customData": [".vscode/tailwind-css-data.json"]}
+{
+    "css.customData": [
+        ".vscode/tailwind-css-data.json"
+    ],
+    "postman.settings.dotenv-detection-notification-visibility": false
+}

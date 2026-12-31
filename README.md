@@ -111,9 +111,11 @@ The developer performs all Git operations manually in VS Code in a single reposi
 
 [ClientFlow CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. The `checks` job uses Ubuntu 22.04 and Node.js 24, installs both lockfiles with `npm ci`, then runs backend tests, frontend lint and the production build. A failed step fails the job. Playwright runs separately. Check **Actions** or the pull request's **Checks** tab for hosted results.
 
-## AWS deployment status
+## AWS continuous deployment
 
-AWS is the planned deployment target. The workflow ends after the build. Deployment is handled separately by the developer. No AWS release or hosted smoke test is verified here.
+A push to `main` can deploy the same commit after CI passes. An Ubuntu 24.04 x64 runner builds the frontend and packages the backend production dependencies. GitHub Actions uses a restricted IAM user's access keys from repository secrets. The workflow uploads a private S3 artifact, runs `ClientFlow-Deploy` through Systems Manager and verifies the public HTTPS site and API.
+
+The production origin is [https://3.27.47.227](https://3.27.47.227). The developer reported that EC2 preparation is complete. The new deployment workflow has been validated locally and its first hosted execution remains pending. See the [AWS deployment guide](docs/aws-deployment.md) for configuration, key rotation and rollback.
 
 ## AI Tools Used
 
@@ -133,3 +135,4 @@ The developer handled Git operations in VS Code, configured Firebase, reviewed c
 - [Automated testing](docs/automated-testing.md)
 - [Manual testing and AWS smoke tests](docs/manual-testing.md)
 - [Test results and limitations](docs/test-results.md)
+- [AWS deployment guide](docs/aws-deployment.md)
